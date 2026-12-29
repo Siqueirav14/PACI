@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PACI</title>
+<meta name="description" content="Paciência Spider em tema negro e discreto.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111113'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23a8a8ad'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0a0a0b; --panel:#111113; --panel2:#17171a; --bubble:#1c1c1f;
+    --line:#242428; --line2:#2e2e33; --text:#e8e8ea; --muted:#9a9aa1; --faint:#6d6d74;
+    --card:#1d1d20; --card-line:#34343a; --black-suit:#d9d9de; --red-suit:#b57a7a;
+    --cw:96px; --ch:134px; --gap:10px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+    display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+    user-select:none; -webkit-user-select:none;
+  }
+  /* ---------- topo, como o cabeçalho de um chat ---------- */
+  header{
+    flex:0 0 auto; display:flex; align-items:center; gap:12px;
+    padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line);
+  }
+  .avatar{
+    width:38px; height:38px; border-radius:50%; flex:0 0 auto;
+    background:var(--bubble); border:1px solid var(--line2);
+    display:flex; align-items:center; justify-content:center;
+    color:var(--muted); font-size:19px;
+  }
+  .head-text{min-width:0; line-height:1.25}
+  .head-text .title{font-size:15px; font-weight:600; letter-spacing:.14em}
+  .head-text .sub{font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .spacer{flex:1}
+  .seg{display:flex; background:var(--bubble); border:1px solid var(--line); border-radius:999px; padding:3px; gap:2px}
+  .seg button{
+    border:0; background:transparent; color:var(--muted); font:inherit; font-size:12.5px;
+    padding:5px 11px; border-radius:999px; cursor:pointer; white-space:nowrap;
+  }
+  .seg button.on{background:#2b2b30; color:var(--text)}
+  .seg button:hover{color:var(--text)}
+  /* ---------- mesa ---------- */
+  main{
+    flex:1 1 auto; min-height:0; width:100%; max-width:1240px; margin:0 auto;
+    padding:12px 16px 6px; display:flex; flex-direction:column; gap:12px;
+  }
+  #topRow{display:flex; align-items:flex-start; gap:18px; flex:0 0 auto}
+  .zone-label{font-size:11px; color:var(--faint); letter-spacing:.08em; text-transform:uppercase; margin:0 0 6px 2px}
+  #stock{position:relative; width:calc(var(--cw)*.72); height:calc(var(--ch)*.72); cursor:pointer; flex:0 0 auto}
+  #stock .pile{
+    position:absolute; inset:0; border-radius:9px; border:1px solid var(--card-line);
+    background:
+      radial-gradient(circle at 50% 42%, rgba(255,255,255,.055) 0 26%, transparent 27%),
+      repeating-linear-gradient(45deg,#17171a 0 6px,#141416 6px 12px);
+    display:flex; align-items:center; justify-content:center; color:#55555d; font-size:calc(var(--cw)*.3);
+  }
+  #stock .pile::after{
+    content:attr(data-n); position:absolute; right:-7px; bottom:-7px;
+    background:#2b2b30; color:var(--text); border:1px solid var(--line2);
+    font-size:11px; min-width:20px; height:20px; padding:0 5px; border-radius:999px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #stock.empty{cursor:default}
+  #stock.empty .pile{background:transparent; border-style:dashed; border-color:var(--line2); color:var(--faint)}
+  #stock.empty .pile::after{display:none}
+  #stock.hinting .pile{outline:2px solid #8b8b93; outline-offset:2px}
+  #foundations{display:flex; gap:6px; flex-wrap:nowrap}
+  .found{
+    width:calc(var(--cw)*.52); height:calc(var(--ch)*.52); border-radius:8px;
+    border:1px dashed var(--line2); color:var(--faint);
+    display:flex; align-items:center; justify-content:center; font-size:calc(var(--cw)*.24);
+  }
+  .found.done{border-style:solid; border-color:var(--card-line); background:var(--card); color:var(--muted)}
+  .found.done.red{color:var(--red-suit)}
+  #chips{margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end}
+  .chip{
+    background:var(--bubble); border:1px solid var(--line); color:var(--muted);
+    font-size:12.5px; padding:6px 11px; border-radius:999px; white-space:nowrap;
+  }
+  .chip b{color:var(--text); font-weight:600; font-variant-numeric:tabular-nums}
+  #table{
+    flex:1 1 auto; min-height:0; display:grid; grid-template-columns:repeat(10,1fr);
+    gap:var(--gap); align-items:start;
+  }
+  .col{position:relative; height:var(--ch); border-radius:10px}
+  .col::before{
+    content:""; position:absolute; left:0; top:0; width:var(--cw); height:var(--ch);
+    border:1px dashed var(--line2); border-radius:10px; opacity:.55;
+  }
+  .col.drop-ok::before{border-color:#7c7c85; opacity:1; background:rgba(255,255,255,.03)}
+  .col.hint-dst::before{border-color:#8b8b93; border-style:dashed; opacity:1; animation:pulse 1s ease-in-out 3}
+  .card{
+    position:absolute; left:0; width:var(--cw); height:var(--ch); border-radius:10px;
+    border:1px solid var(--card-line); background:linear-gradient(160deg,#222227,#1a1a1e);
+    box-shadow:0 2px 7px rgba(0,0,0,.5); cursor:pointer; touch-action:none;
+    color:var(--black-suit); overflow:hidden;
+  }
+  .card.red{color:var(--red-suit)}
+  .card .corner{
+    position:absolute; top:5%; left:8%; line-height:1.02; text-align:center;
+    font-weight:600; font-size:calc(var(--cw)*.21);
+  }
+  .card .corner .s{display:block; font-size:calc(var(--cw)*.17); font-weight:400}
+  .card .corner.br{top:auto; left:auto; bottom:5%; right:8%; transform:rotate(180deg)}
+  .card .center{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:calc(var(--cw)*.52); opacity:.92; pointer-events:none;
+  }
+  .card .center.face{font-size:calc(var(--cw)*.46); font-weight:600; letter-spacing:.02em}
+  .card .center .mini{position:absolute; font-size:calc(var(--cw)*.2); opacity:.55; transform:translateY(calc(var(--ch)*.24))}
+  .card.down{
+    cursor:default; color:#4c4c54;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(255,255,255,.05) 0 24%, transparent 25%),
+      repeating-linear-gradient(45deg,#17171a 0 6px,#131315 6px 12px);
+  }
+  .card.down .center{font-size:calc(var(--cw)*.34); opacity:.8}
+  .card.selected{outline:2px solid #9a9aa3; outline-offset:1px; filter:brightness(1.14)}
+  .card.hint-src{outline:2px solid #8b8b93; outline-offset:1px; animation:pulse 1s ease-in-out 3}
+  .card.hint-dst{outline:2px dashed #8b8b93; outline-offset:1px; animation:pulse 1s ease-in-out 3}
+  @keyframes pulse{50%{filter:brightness(1.35)}}
+  .drag-stack{position:fixed; z-index:60; pointer-events:none; filter:drop-shadow(0 14px 22px rgba(0,0,0,.6))}
+  .drag-stack .card{position:absolute}
+  /* ---------- rodapé, como a caixa de mensagem ---------- */
+  footer{flex:0 0 auto; padding:8px 16px calc(12px + env(safe-area-inset-bottom)); background:var(--bg)}
+  .composer{
+    max-width:1240px; margin:0 auto; display:flex; align-items:center; gap:8px;
+    background:var(--panel2); border:1px solid var(--line2); border-radius:26px; padding:8px 10px;
+  }
+  .composer button{
+    border:1px solid var(--line); background:var(--bubble); color:var(--text); font:inherit;
+    font-size:13.5px; padding:8px 15px; border-radius:999px; cursor:pointer; white-space:nowrap;
+  }
+  .composer button:hover{background:#26262b}
+  .composer button:disabled{opacity:.38; cursor:default}
+  .composer .stats{margin-left:auto; color:var(--muted); font-size:12.5px; white-space:nowrap; padding-right:6px; font-variant-numeric:tabular-nums}
+  /* ---------- avisos ---------- */
+  #toast{
+    position:fixed; left:50%; bottom:92px; transform:translate(-50%,8px); z-index:70;
+    background:#26262b; color:var(--text); border:1px solid var(--line2);
+    padding:10px 16px; border-radius:18px; font-size:13.5px; max-width:min(92vw,480px);
+    text-align:center; opacity:0; pointer-events:none; transition:opacity .22s,transform .22s;
+    box-shadow:0 10px 28px rgba(0,0,0,.55);
+  }
+  #toast.show{opacity:1; transform:translate(-50%,0)}
+  #win{
+    position:fixed; inset:0; z-index:80; display:none; align-items:center; justify-content:center;
+    background:rgba(5,5,6,.72); padding:20px;
+  }
+  #win.show{display:flex}
+  #win .box{
+    background:var(--panel2); border:1px solid var(--line2); border-radius:22px;
+    padding:30px 34px; text-align:center; max-width:380px; width:100%;
+    box-shadow:0 24px 60px rgba(0,0,0,.6);
+  }
+  #win .suit{font-size:40px; color:var(--muted)}
+  #win h1{font-size:21px; font-weight:600; margin:10px 0 6px}
+  #win p{color:var(--muted); font-size:14px; margin:0 0 20px; line-height:1.55}
+  #win button{
+    border:0; background:#e8e8ea; color:#111113; font:inherit; font-weight:600; font-size:14.5px;
+    padding:11px 26px; border-radius:999px; cursor:pointer;
+  }
+  @media (max-width:760px){
+    :root{--gap:5px}
+    header{padding:8px 12px; gap:9px}
+    .avatar{width:32px; height:32px; font-size:16px}
+    .head-text .sub{display:none}
+    .seg button{padding:5px 8px; font-size:11.5px}
+    main{padding:10px 8px 4px; gap:9px}
+    #topRow{gap:10px}
+    #chips{display:none}
+    .found{border-radius:6px}
+    .card{border-radius:6px}
+    .card .corner{font-size:11px}
+    .card .corner .s{font-size:9px}
+    .card .center{font-size:19px}
+    .card .center.face{font-size:17px}
+    .card.down .center{font-size:13px}
+    .col::before{border-radius:6px}
+    footer{padding:6px 8px calc(10px + env(safe-area-inset-bottom))}
+    .composer{gap:6px; padding:7px 8px; border-radius:22px; overflow-x:auto; scrollbar-width:none}
+    .composer::-webkit-scrollbar{display:none}
+    .composer button{padding:8px 12px; font-size:13px}
+    .composer .stats{font-size:12px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="avatar" aria-hidden="true">♠</div>
+  <div class="head-text">
+    <div class="title">PACI</div>
+    <div class="sub" id="subtitle">Paciência Spider</div>
+  </div>
+  <div class="spacer"></div>
+  <nav class="seg" id="difficulty" aria-label="Dificuldade">
+    <button type="button" data-diff="1">1 naipe</button>
+    <button type="button" data-diff="2">2 naipes</button>
+    <button type="button" data-diff="4">4 naipes</button>
+  </nav>
+</header>
+
+<main>
+  <section id="topRow">
+    <div>
+      <p class="zone-label">Monte</p>
+      <div id="stock" role="button" aria-label="Distribuir uma fileira do monte" title="Distribuir uma fileira">
+        <div class="pile" id="stockPile">♠</div>
+      </div>
+    </div>
+    <div>
+      <p class="zone-label">Sequências</p>
+      <div id="foundations" aria-label="Sequências completas"></div>
+    </div>
+    <div id="chips">
+      <span class="chip">Pontos <b id="chipScore">500</b></span>
+      <span class="chip">Movimentos <b id="chipMoves">0</b></span>
+      <span class="chip">Tempo <b id="chipTime">0:00</b></span>
+    </div>
+  </section>
+  <section id="table" aria-label="Mesa"></section>
+</main>
+
+<footer>
+  <div class="composer">
+    <button type="button" id="btnNew">Novo jogo</button>
+    <button type="button" id="btnUndo">Desfazer</button>
+    <button type="button" id="btnHint">Dica</button>
+    <button type="button" id="btnRestart">Reiniciar</button>
+    <span class="stats" id="footStats"></span>
+  </div>
+</footer>
+
+<div id="toast" role="status"></div>
+<div id="win" role="dialog" aria-modal="true" aria-label="Você venceu">
+  <div class="box">
+    <div class="suit">♠</div>
+    <h1>Você venceu</h1>
+    <p id="winStats"></p>
+    <button type="button" id="btnWinNew">Novo jogo</button>
+  </div>
+</div>
+<script>
+"use strict";
+/* ================= núcleo do jogo (regras do Paciência Spider) =================
+   2 baralhos (104 cartas), 10 colunas, monte de 50 em 5 fileiras.
+   Monta-se em ordem decrescente sobre carta um número maior, de qualquer naipe;
+   só se move junto uma sequência decrescente do mesmo naipe.
+   Sequência completa K→A do mesmo naipe sai da mesa; 8 sequências vencem.
+   Não se distribui do monte com coluna vazia. Pontos: 500, −1 por movimento,
+   +100 por sequência completa. */
+const SUITS = ["♠","♥","♣","♦"];            // 0 espadas, 1 copas, 2 paus, 3 ouros
+const RED = [false,true,false,true];
+const RANKS = ["","A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+const COL_SIZES = [6,6,6,6,5,5,5,5,5,5];
+
+function buildDeck(difficulty){
+  const sets = difficulty === 1 ? [0,0,0,0,0,0,0,0]
+             : difficulty === 2 ? [0,1,0,1,0,1,0,1]
+             :                     [0,1,2,3,0,1,2,3];
+  const deck = [];
+  let id = 0;
+  for (const suit of sets)
+    for (let rank = 1; rank <= 13; rank++)
+      deck.push({id:id++, rank, suit, up:false});
+  return deck;
+}
+function shuffled(deck, rng){
+  const d = deck.map(c => ({...c, up:false}));
+  const rand = rng || Math.random;
+  for (let i = d.length - 1; i > 0; i--){
+    const j = Math.floor(rand() * (i + 1));
+    [d[i], d[j]] = [d[j], d[i]];
+  }
+  return d;
+}
+function dealInitial(deck, difficulty){
+  const cards = deck.map(c => ({...c, up:false}));
+  const cols = [];
+  let p = 0;
+  for (const size of COL_SIZES){
+    const col = cards.slice(p, p + size); p += size;
+    col[col.length - 1].up = true;
+    cols.push(col);
+  }
+  const stock = [];
+  while (p < cards.length){ stock.push(cards.slice(p, p + 10)); p += 10; }
+  return {cols, stock, foundations:[], score:500, moves:0, difficulty, won:false};
+}
+function isMovableSeq(seq){
+  if (!seq.length || !seq[0].up) return false;
+  for (let i = 1; i < seq.length; i++){
+    if (!seq[i].up) return false;
+    if (seq[i].suit !== seq[0].suit) return false;
+    if (seq[i].rank !== seq[i-1].rank - 1) return false;
+  }
+  return true;
+}
+function canPlace(seq, destCol){
+  if (!destCol.length) return true;
+  const top = destCol[destCol.length - 1];
+  return top.up && top.rank === seq[0].rank + 1;
+}
+function flipTop(col){
+  if (col.length && !col[col.length - 1].up) col[col.length - 1].up = true;
+}
+function checkCompletions(state){
+  let completed = 0, again = true;
+  while (again){
+    again = false;
+    for (const col of state.cols){
+      if (col.length < 13) continue;
+      const tail = col.slice(-13);
+      const ok = tail.every((c,i) => c.up && c.suit === tail[0].suit && c.rank === 13 - i);
+      if (ok){
+        col.splice(-13);
+        state.foundations.push(tail[0].suit);
+        state.score += 100;
+        completed++; again = true;
+        flipTop(col);
+      }
+    }
+  }
+  state.won = state.foundations.length === 8;
+  return completed;
+}
+function applyMove(state, from, idx, to){
+  if (from === to) return false;
+  const src = state.cols[from], dst = state.cols[to];
+  if (!src || !dst || idx < 0 || idx >= src.length) return false;
+  const seq = src.slice(idx);
+  if (!isMovableSeq(seq) || !canPlace(seq, dst)) return false;
+  src.splice(idx);
+  dst.push(...seq);
+  flipTop(src);
+  state.moves++; state.score = Math.max(0, state.score - 1);
+  checkCompletions(state);
+  return true;
+}
+function dealStock(state){
+  if (!state.stock.length) return {ok:false, reason:"empty-stock"};
+  if (state.cols.some(c => !c.length)) return {ok:false, reason:"empty-column"};
+  const pile = state.stock.pop();
+  pile.forEach((card, i) => state.cols[i].push({...card, up:true}));
+  state.moves++; state.score = Math.max(0, state.score - 1);
+  checkCompletions(state);
+  return {ok:true};
+}
+function findHints(state){
+  const hints = [];
+  for (let from = 0; from < 10; from++){
+    const src = state.cols[from];
+    for (let idx = 0; idx < src.length; idx++){
+      const seq = src.slice(idx);
+      if (!isMovableSeq(seq)) continue;
+      for (let to = 0; to < 10; to++){
+        if (to === from) continue;
+        const dst = state.cols[to];
+        if (!canPlace(seq, dst)) continue;
+        if (!dst.length && idx === 0) continue;          // mover a coluna inteira p/ vazia não muda nada
+        let prio = seq.length;
+        if (dst.length){
+          const top = dst[dst.length - 1];
+          prio += 40;
+          if (top.suit === seq[0].suit) prio += 60;       // mantém a sequência do mesmo naipe
+          const merged = dst.concat(seq).slice(-13);
+          if (merged.length === 13 && merged.every((c,i) => c.up && c.suit === merged[0].suit && c.rank === 13 - i))
+            prio += 500;                                   // completa K→A
+        }
+        if (idx > 0 && !src[idx-1].up) prio += 100;        // revela carta virada
+        hints.push({from, idx, to, prio});
+      }
+    }
+  }
+  return hints.sort((a,b) => b.prio - a.prio);
+}
+globalThis.PACI_CORE = {SUITS, RED, RANKS, COL_SIZES, buildDeck, shuffled, dealInitial,
+  isMovableSeq, canPlace, applyMove, dealStock, findHints, checkCompletions};
+</script>
+<script>
+"use strict";
+/* ================= interface ================= */
+const $ = id => document.getElementById(id);
+const tableEl = $("table"), stockEl = $("stock"), stockPileEl = $("stockPile");
+const SAVE_KEY = "paci.v1";
+
+let state = null;          // estado do jogo (núcleo)
+let initialDeck = null;    // ordem inicial, para Reiniciar a mesma partida
+let history = [];          // pilha de estados para Desfazer
+let selected = null;       // {col, idx}
+let hint = null;           // {from, idx, to} | {stock:true}
+let hintTimer = null, toastTimer = null;
+let elapsed = 0, lastTick = Date.now();
+let lastTap = {col:-1, idx:-1, time:0};
+
+const clone = o => JSON.parse(JSON.stringify(o));
+const fmtTime = s => Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0");
+const cardName = c => RANKS[c.rank] + SUITS[c.suit];
+
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+function save(){
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify({state, initialDeck, elapsed})); }catch(e){}
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (!data.state || !Array.isArray(data.state.cols) || data.state.cols.length !== 10) return false;
+    state = data.state; initialDeck = data.initialDeck; elapsed = data.elapsed || 0;
+    return true;
+  }catch(e){ return false; }
+}
+function newGame(difficulty){
+  const deck = shuffled(buildDeck(difficulty));
+  initialDeck = clone(deck);
+  state = dealInitial(deck, difficulty);
+  history = []; selected = null; hint = null; elapsed = 0; lastTick = Date.now();
+  save(); render();
+}
+function restartGame(){
+  if (!initialDeck) return newGame(state ? state.difficulty : 1);
+  state = dealInitial(clone(initialDeck), state.difficulty);
+  history = []; selected = null; hint = null; elapsed = 0; lastTick = Date.now();
+  save(); render();
+  toast("Mesma partida, do começo.");
+}
+function pushHistory(){ history.push(clone(state)); if (history.length > 400) history.shift(); }
+function afterAction(){
+  selected = null; hint = null;
+  save(); render();
+  if (state.won){
+    $("winStats").textContent =
+      `${state.difficulty} ${state.difficulty === 1 ? "naipe" : "naipes"} · ${state.score} pontos · ` +
+      `${state.moves} movimentos · ${fmtTime(elapsed)}`;
+    $("win").classList.add("show");
+  }
+}
+function tryMove(from, idx, to){
+  const before = clone(state);
+  if (!applyMove(state, from, idx, to)) return false;
+  history.push(before);
+  afterAction();
+  return true;
+}
+function tryDeal(){
+  if (state.won) return;
+  const before = clone(state);
+  const r = dealStock(state);
+  if (!r.ok){
+    toast(r.reason === "empty-column"
+      ? "Preencha a coluna vazia antes de distribuir do monte."
+      : "O monte acabou.");
+    return;
+  }
+  history.push(before);
+  afterAction();
+}
+function undo(){
+  if (!history.length) return;
+  const prev = history.pop();
+  const score = Math.max(0, state.score - 1), moves = state.moves + 1;   // desfazer também conta
+  state = prev; state.score = score; state.moves = moves; state.won = false;
+  $("win").classList.remove("show");
+  selected = null; hint = null;
+  save(); render();
+}
+function autoMove(col, idx){
+  const seq = state.cols[col].slice(idx);
+  if (!isMovableSeq(seq)) return false;
+  const options = findHints(state).filter(h => h.from === col && h.idx === idx);
+  if (!options.length){ toast("Essa carta não tem para onde ir agora."); return false; }
+  return tryMove(col, idx, options[0].to);
+}
+function showHint(){
+  clearTimeout(hintTimer);
+  const hints = findHints(state);
+  if (hints.length){
+    hint = hints[0];
+    const c = state.cols[hint.from][hint.idx];
+    const dst = state.cols[hint.to];
+    toast(dst.length
+      ? `Mova o ${cardName(c)} para cima do ${cardName(dst[dst.length-1])}.`
+      : `Mova o ${cardName(c)} para a coluna vazia.`);
+  } else if (state.stock.length && !state.cols.some(c => !c.length)){
+    hint = {stock:true};
+    toast("Sem movimentos na mesa — distribua uma fileira do monte.");
+  } else if (state.stock.length){
+    hint = null;
+    toast("Sem movimentos e com coluna vazia: o monte não pode distribuir assim.");
+  } else {
+    hint = null;
+    toast("Sem movimentos possíveis. Desfaça ou comece um novo jogo.");
+  }
+  render();
+  hintTimer = setTimeout(() => { hint = null; render(); }, 3200);
+}
+
+/* ---------- desenho ---------- */
+function cardEl(card, col, idx){
+  const el = document.createElement("div");
+  el.className = "card" + (card.up ? (RED[card.suit] ? " red" : "") : " down");
+  el.dataset.col = col; el.dataset.idx = idx;
+  if (selected && selected.col === col && idx >= selected.idx) el.classList.add("selected");
+  if (hint && hint.from === col && idx >= hint.idx) el.classList.add("hint-src");
+  if (hint && hint.to === col && idx === state.cols[col].length - 1) el.classList.add("hint-dst");
+  if (!card.up){
+    el.innerHTML = `<div class="center">♠</div>`;
+    return el;
+  }
+  const r = RANKS[card.rank], s = SUITS[card.suit];
+  const face = card.rank === 1 || card.rank >= 11;
+  el.innerHTML =
+    `<div class="corner">${r}<span class="s">${s}</span></div>` +
+    `<div class="center${face ? " face" : ""}">${card.rank === 1 ? s : face ? r : s}` +
+    (face && card.rank !== 1 ? `<span class="mini">${s}</span>` : "") + `</div>` +
+    `<div class="corner br">${r}<span class="s">${s}</span></div>`;
+  el.setAttribute("aria-label", cardName(card));
+  return el;
+}
+function render(){
+  const diff = state.difficulty;
+  $("subtitle").textContent = `Paciência Spider · ${diff} ${diff === 1 ? "naipe" : "naipes"}`;
+  document.querySelectorAll("#difficulty button").forEach(b =>
+    b.classList.toggle("on", Number(b.dataset.diff) === diff));
+  $("chipScore").textContent = state.score;
+  $("chipMoves").textContent = state.moves;
+  $("chipTime").textContent = fmtTime(elapsed);
+  $("footStats").textContent =
+    `${state.score} pts · ${state.moves} mov · ${fmtTime(elapsed)} · ${state.foundations.length}/8`;
+  $("btnUndo").disabled = !history.length;
+
+  stockPileEl.dataset.n = state.stock.length;
+  stockEl.classList.toggle("empty", !state.stock.length);
+  stockEl.classList.toggle("hinting", !!(hint && hint.stock));
+  stockPileEl.textContent = state.stock.length ? "♠" : "·";
+
+  const fEl = $("foundations");
+  fEl.innerHTML = "";
+  for (let i = 0; i < 8; i++){
+    const d = document.createElement("div");
+    const suit = state.foundations[i];
+    d.className = "found" + (suit !== undefined ? " done" + (RED[suit] ? " red" : "") : "");
+    d.textContent = suit !== undefined ? SUITS[suit] : "♠";
+    fEl.appendChild(d);
+  }
+
+  // tamanho da carta a partir da largura da mesa
+  const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gap")) || 10;
+  const cw = Math.max(28, (tableEl.clientWidth - gap * 9) / 10);
+  const ch = cw * 1.4;
+  document.documentElement.style.setProperty("--cw", cw + "px");
+  document.documentElement.style.setProperty("--ch", ch + "px");
+
+  tableEl.innerHTML = "";
+  const avail = Math.max(ch, tableEl.clientHeight - 4);
+  state.cols.forEach((col, ci) => {
+    const colEl = document.createElement("div");
+    colEl.className = "col" + (hint && hint.to === ci && !col.length ? " hint-dst" : "");
+    colEl.dataset.col = ci;
+    // deslocamentos verticais, comprimidos se a coluna ficar alta demais
+    const offsets = [];
+    let y = 0;
+    col.forEach((card, i) => {
+      offsets.push(y);
+      if (i < col.length - 1) y += card.up ? ch * 0.30 : ch * 0.15;
+    });
+    const total = y + ch;
+    const scale = total > avail ? Math.max(0.12, (avail - ch) / Math.max(1, y)) : 1;
+    col.forEach((card, i) => {
+      const el = cardEl(card, ci, i);
+      el.style.top = (offsets[i] * scale) + "px";
+      el.style.zIndex = i + 1;
+      colEl.appendChild(el);
+    });
+    colEl.style.height = Math.min(avail, ch + y * scale) + "px";
+    tableEl.appendChild(colEl);
+  });
+}
+
+/* ---------- interação: toque, clique e arrastar ---------- */
+let drag = null;   // {col, idx, startX, startY, active, stackEl, dx, dy}
+
+function colFromPoint(x, y){
+  const cols = tableEl.querySelectorAll(".col");
+  for (const c of cols){
+    const r = c.getBoundingClientRect();
+    if (x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 30) return Number(c.dataset.col);
+  }
+  return -1;
+}
+function handleTap(col, idx){
+  if (state.won) return;
+  const now = Date.now();
+  const isDouble = lastTap.col === col && lastTap.idx === idx && now - lastTap.time < 380;
+  lastTap = {col, idx, time: now};
+  if (isDouble && idx >= 0){ selected = null; autoMove(col, idx); return; }
+
+  if (selected && col !== selected.col){
+    if (tryMove(selected.col, selected.idx, col)) return;
+    // destino inválido: cai para selecionar a nova carta, se der
+  }
+  if (idx < 0){ selected = null; render(); return; }              // coluna vazia
+  const card = state.cols[col][idx];
+  if (!card.up){ selected = null; render(); return; }
+  if (isMovableSeq(state.cols[col].slice(idx))){
+    selected = (selected && selected.col === col && selected.idx === idx) ? null : {col, idx};
+  } else {
+    selected = {col, idx: state.cols[col].length - 1};
+    toast("Só se move junto sequência decrescente do mesmo naipe.");
+  }
+  hint = null;
+  render();
+}
+tableEl.addEventListener("pointerdown", e => {
+  if (state.won) return;
+  const cardElHit = e.target.closest(".card");
+  const colElHit = e.target.closest(".col");
+  if (!colElHit) return;
+  const col = Number(colElHit.dataset.col);
+  const idx = cardElHit ? Number(cardElHit.dataset.idx) : -1;
+  drag = {col, idx, startX:e.clientX, startY:e.clientY, active:false, stackEl:null, pointerId:e.pointerId};
+  if (idx >= 0 && isMovableSeq(state.cols[col].slice(idx))){
+    const rect = cardElHit.getBoundingClientRect();
+    drag.dx = e.clientX - rect.left; drag.dy = e.clientY - rect.top; drag.w = rect.width;
+  }
+});
+tableEl.addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  if (!drag.active){
+    if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 7) return;
+    if (drag.idx < 0 || !isMovableSeq(state.cols[drag.col].slice(drag.idx))) return;
+    drag.active = true;
+    selected = null; hint = null;
+    const stack = document.createElement("div");
+    stack.className = "drag-stack";
+    const ch = drag.w * 1.4;
+    state.cols[drag.col].slice(drag.idx).forEach((card, i) => {
+      const el = cardEl(card, drag.col, drag.idx + i);
+      el.style.top = (i * ch * 0.30) + "px";
+      el.style.zIndex = i + 1;
+      stack.appendChild(el);
+    });
+    document.body.appendChild(stack);
+    drag.stackEl = stack;
+    try{ tableEl.setPointerCapture(e.pointerId); }catch(err){}
+    render();
+    // esconde as originais enquanto arrasta
+    tableEl.querySelectorAll(`.col[data-col="${drag.col}"] .card`).forEach(el => {
+      if (Number(el.dataset.idx) >= drag.idx) el.style.opacity = "0.25";
+    });
+  }
+  drag.stackEl.style.left = (e.clientX - drag.dx) + "px";
+  drag.stackEl.style.top = (e.clientY - drag.dy) + "px";
+  const over = colFromPoint(e.clientX, e.clientY);
+  tableEl.querySelectorAll(".col").forEach(c =>
+    c.classList.toggle("drop-ok", Number(c.dataset.col) === over && over !== drag.col));
+});
+function endDrag(e, cancelled){
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const d = drag; drag = null;
+  if (d.stackEl) d.stackEl.remove();
+  if (!d.active){ if (!cancelled) handleTap(d.col, d.idx); return; }
+  const target = cancelled ? -1 : colFromPoint(e.clientX, e.clientY);
+  if (target >= 0 && target !== d.col && tryMove(d.col, d.idx, target)) return;
+  render();
+}
+tableEl.addEventListener("pointerup", e => endDrag(e, false));
+tableEl.addEventListener("pointercancel", e => endDrag(e, true));
+
+stockEl.addEventListener("click", tryDeal);
+$("btnUndo").addEventListener("click", undo);
+$("btnHint").addEventListener("click", showHint);
+$("btnRestart").addEventListener("click", () => {
+  if (state.moves && !state.won && !confirm("Reiniciar a mesma partida do começo?")) return;
+  restartGame();
+});
+function askNewGame(difficulty){
+  if (state.moves && !state.won && !confirm("Começar um novo jogo? A partida atual será perdida.")) { render(); return; }
+  $("win").classList.remove("show");
+  newGame(difficulty);
+}
+$("btnNew").addEventListener("click", () => askNewGame(state.difficulty));
+$("btnWinNew").addEventListener("click", () => { $("win").classList.remove("show"); newGame(state.difficulty); });
+document.querySelectorAll("#difficulty button").forEach(b =>
+  b.addEventListener("click", () => {
+    const d = Number(b.dataset.diff);
+    if (d !== state.difficulty) askNewGame(d);
+  }));
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); }
+  else if (e.key.toLowerCase() === "h") showHint();
+  else if (e.key === " " && e.target.tagName !== "BUTTON"){ e.preventDefault(); tryDeal(); }
+});
+let resizeTimer = null;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 80); });
+setInterval(() => {
+  const now = Date.now();
+  if (state && !state.won && !document.hidden){
+    elapsed += (now - lastTick) / 1000;
+    $("chipTime").textContent = fmtTime(elapsed);
+    $("footStats").textContent =
+      `${state.score} pts · ${state.moves} mov · ${fmtTime(elapsed)} · ${state.foundations.length}/8`;
+  }
+  lastTick = now;
+}, 500);
+window.addEventListener("beforeunload", save);
+
+/* ---------- início ---------- */
+if (!load()) newGame(1); else render();
+</script>
+</body>
+</html>
